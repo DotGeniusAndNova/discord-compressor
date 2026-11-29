@@ -16,7 +16,9 @@ FFMPEG_BIN = "ffmpeg.exe" if IS_WINDOWS else "ffmpeg"
 block_cipher = None
 
 # ffmpeg next to the spec (put there by the workflow) goes into the
-# bundle root, next to the exes. Absent on a plain local run — then the
+# bundle. PyInstaller 6 puts collected binaries under _internal/
+# (not the bundle root) — the GUI's _bundled_ffmpeg() checks both
+# places, so it finds it there. Absent on a plain local run — then the
 # app falls back to a system ffmpeg, same as the Linux install.
 ffmpeg_binaries = []
 if os.path.isfile(FFMPEG_BIN):
