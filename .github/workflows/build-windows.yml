@@ -44,7 +44,7 @@ jobs:
           Get-ChildItem -Recurse 'dist\Discord Compressor' | Select-Object FullName, Length | Format-Table -AutoSize
           if (-not (Test-Path 'dist\Discord Compressor\Discord Compressor.exe')) { throw "GUI exe missing" }
           if (-not (Test-Path 'dist\Discord Compressor\discord-compress.exe')) { throw "script exe missing" }
-          if (-not (Test-Path 'dist\Discord Compressor\ffmpeg.exe')) { throw "ffmpeg.exe missing" }
+                    if (-not (Test-Path 'dist\Discord Compressor\_internal\ffmpeg.exe')) { throw "ffmpeg.exe missing" }
 
       - name: Zip the app
         shell: pwsh
