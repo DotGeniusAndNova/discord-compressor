@@ -1,0 +1,77 @@
+# Build the Windows app with PyInstaller on a GitHub-hosted Windows
+# runner — no Windows PC needed. Runs on every push to main and on
+# demand; on a version tag (v*) it also attaches the zip to a GitHub
+# Release, so the finished app is a plain download link.
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python deps
+        run: pip install pyinstaller PyQt6 Pillow
+
+      - name: Download ffmpeg (BtbN static build, has libsvtav1)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-dl
+          Copy-Item ffmpeg-dl\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe -Destination .
+          if (-not (.\ffmpeg.exe -encoders | Select-String libsvtav1)) { throw "ffmpeg is missing libsvtav1 — cannot build" }
+          .\ffmpeg.exe -version | Select-Object -First 1
+
+      - name: Make exe icon from icon.png
+        run: python -c "from PIL import Image; Image.open('gui/icon.png').save('gui/icon.ico', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+
+      - name: Build with PyInstaller
+        run: pyinstaller discord-compressor.spec
+
+      - name: Check the bundle
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse 'dist\Discord Compressor' | Select-Object FullName, Length | Format-Table -AutoSize
+          if (-not (Test-Path 'dist\Discord Compressor\Discord Compressor.exe')) { throw "GUI exe missing" }
+          if (-not (Test-Path 'dist\Discord Compressor\discord-compress.exe')) { throw "script exe missing" }
+          if (-not (Test-Path 'dist\Discord Compressor\ffmpeg.exe')) { throw "ffmpeg.exe missing" }
+
+      - name: Zip the app
+        shell: pwsh
+        run: Compress-Archive -Path 'dist\Discord Compressor' -DestinationPath discord-compressor-windows-v1.5.2.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: discord-compressor-windows
+          path: discord-compressor-windows-v1.5.2.zip
+
+      - name: Attach to a Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          gh release create ${{ github.ref_name }} discord-compressor-windows-v1.5.2.zip --title "Discord Compressor ${{ github.ref_name }} (Windows)" --notes "Windows build: unzip and run Discord Compressor.exe. No Python or ffmpeg install needed. Built from this tag by GitHub Actions."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish rolling latest release (main only)
+        # Every push to main refreshes one stable download link, so
+        # friends always get the newest build without hunting through
+        # Actions artifacts (those need a GitHub login to download).
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $exists = gh release view windows-latest --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) { gh release upload windows-latest discord-compressor-windows-v1.5.2.zip --clobber } else { gh release create windows-latest discord-compressor-windows-v1.5.2.zip --title "Discord Compressor (Windows, latest)" --notes "Latest Windows build, rebuilt on every push to main. Unzip and run Discord Compressor.exe. No Python or ffmpeg install needed." }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
