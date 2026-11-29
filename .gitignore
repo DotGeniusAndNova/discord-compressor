@@ -1,0 +1,13 @@
+# Build outputs and local-only files — never committed.
+__pycache__/
+*.pyc
+build/
+dist/
+ffmpeg
+ffmpeg.exe
+ffmpeg.zip
+ffmpeg-dl/
+gui/icon.ico
+gui/last-launch.txt
+gui/preview.png
+*.zip
