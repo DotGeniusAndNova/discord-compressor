@@ -386,7 +386,7 @@ def abort_checkpoints(duration):
     return [(0.30, 1.10)]
 
 
-# Cancel support (v1.5.3, alex 2026-11-29): closing the GUI mid-job must
+# Cancel support (1.5.2 fix, alex 2026-11-29): closing the GUI mid-job must
 # kill ffmpeg too, or the orphan keeps the output file locked. The GUI
 # asks the script to stop (SIGTERM on POSIX, taskkill /T on Windows);
 # the handler kills the running ffmpeg first, then dies.

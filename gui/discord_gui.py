@@ -605,7 +605,7 @@ class CompressWindow(QMainWindow):
     def closeEvent(self, event):
         # Closing mid-job cancels the compression: kill the whole job
         # tree (script + its ffmpeg child) so nothing keeps running
-        # in the background holding the output file locked. v1.5.3,
+        # in the background holding the output file locked. 1.5.2 fix,
         # alex 2026-11-29: closing the window used to orphan ffmpeg.
         self._closing = True
         self._stop_job_tree()
