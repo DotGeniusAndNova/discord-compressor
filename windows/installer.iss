@@ -1,4 +1,4 @@
-; Discord Compressor — Windows installer (Inno Setup 6).
+﻿; Discord Compressor — Windows installer (Inno Setup 6).
 ; Built by GitHub Actions after PyInstaller: see
 ; .github/workflows/build-windows.yml. Installs the one-dir bundle
 ; (Discord Compressor.exe + discord-compress.exe + _internal/) into
@@ -39,8 +39,22 @@ WizardStyle=modern
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+; Every sentence gets its own unique face — no repeats anywhere.
+[Messages]
+SetupWindowTitle=Discord Compressor Setup!! (=^･ω･^=)
+WelcomeLabel1=Welcome to the Discord Compressor setup!! (ΦωΦ)
+WelcomeLabel2=This will install Discord Compressor and get you squishing videos under 19 MB! ฅ^•ﻌ•^ฅ
+SelectDirLabel3=Pick where I live! (=^･ｪ･^=)
+ReadyLabel1=Ready to go!! (≧◡≦)
+StatusExtractFiles=Downloading Discord Compressor!! (˶ˆᗜˆ˵)
+FinishedHeadingLabel=Download complete! ◝(ᵔᗜᵔ)◜
+FinishedLabel=Discord Compressor is installed and ready to squish! (◕ᴗ◕✿)
+ButtonFinish=Finish! (ฅ(^ω^)ฅ)
+ClickFinish=Click Finish to go compress things! (´｡• ᵕ •｡`)
+ConfirmUninstall=Aww, are you sure you want to remove me? (=╥ᆺ╥=)
+
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "desktopicon"; Description: "Add to desktop (˶>⩊<˶)"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "..\dist\Discord Compressor\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -51,4 +65,4 @@ Name: "{autoprograms}\{#MyAppName}\{cm:UninstallProgram,{#MyAppName}}"; Filename
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Open Discord Compressor now! (=♡ω♡=)"; Flags: nowait postinstall skipifsilent
