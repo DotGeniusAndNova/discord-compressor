@@ -62,7 +62,7 @@ import sys
 import urllib.parse
 
 from PyQt6.QtCore import QEvent, QProcess, QProcessEnvironment, QSettings, Qt, QTimer, QUrl
-from PyQt6.QtGui import QAction, QFont
+from PyQt6.QtGui import QAction, QFont, QIcon
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QPushButton, QProgressBar,
@@ -100,6 +100,40 @@ def _bundled_ffmpeg():
                 if os.path.isfile(p):
                     return p
     return os.environ.get("DISCORD_COMPRESS_FFMPEG")
+
+
+def _bundled_icon():
+    """icon.png for the window/taskbar icon. Frozen: PyInstaller 6
+    puts datas under _internal/; source tree: next to this file."""
+    candidates = []
+    if IS_FROZEN and BUNDLE_DIR:
+        candidates += [
+            os.path.join(BUNDLE_DIR, "_internal", "gui", "icon.png"),
+            os.path.join(BUNDLE_DIR, "gui", "icon.png"),
+            os.path.join(BUNDLE_DIR, "icon.png"),
+        ]
+    candidates.append(os.path.join(INSTALL_DIR, "icon.png"))
+    for p in candidates:
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+APP_USER_MODEL_ID = "DotGeniusAndNova.DiscordCompressor"
+
+
+def _set_windows_app_id():
+    """Tell Windows who this app is, before any window exists. Without
+    an explicit AppUserModelID, Windows shows no icon on the taskbar
+    button, offers no Pin to taskbar, and refuses drags onto the
+    taskbar (alex's report 2026-11-29, Parallels)."""
+    if not IS_WINDOWS:
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
+    except Exception:
+        pass
 
 BG = "#1F1F1F"
 FIELD_BG = "#292929"
@@ -775,8 +809,12 @@ def _log_launch_args(argv):
 
 
 def main():
+    _set_windows_app_id()
     app = CompressorApp(sys.argv)
     app.setApplicationName("Discord Compressor")
+    icon = _bundled_icon()
+    if icon:
+        app.setWindowIcon(QIcon(icon))
     _log_launch_args(sys.argv)
     file_paths = extract_files_from_args(sys.argv)
     win = CompressWindow(file_paths, launch_argv=sys.argv)

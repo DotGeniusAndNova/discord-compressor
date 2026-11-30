@@ -28,11 +28,17 @@ if os.path.isfile(FFMPEG_BIN):
 # makes gui/icon.ico from gui/icon.png with Pillow before building.
 ICON = "gui/icon.ico" if os.path.isfile("gui/icon.ico") else None
 
+# icon.png rides along as data so the frozen GUI can set its window
+# icon (taskbar icon + pinning need it — see _bundled_icon()).
+icon_datas = []
+if os.path.isfile("gui/icon.png"):
+    icon_datas = [("gui/icon.png", "gui")]
+
 gui_a = Analysis(
     ["gui/discord_gui.py"],
     pathex=[],
     binaries=ffmpeg_binaries,
-    datas=[],
+    datas=icon_datas,
     hiddenimports=["PIL", "PIL.Image", "PIL.ImageOps", "PIL.ExifTags"],
     hookspath=[],
     hooksconfig={},
