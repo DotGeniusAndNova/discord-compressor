@@ -371,8 +371,14 @@ class CompressWindow(QMainWindow):
             self.statusLabel.setText("ffmpeg is missing — see the log.")
             return
         try:
+            # Windows: ffmpeg.exe is a console app — without this flag
+            # it flashes a console window at startup, before the app
+            # window appears (alex's report 2026-11-29). QProcess
+            # launches (the per-job worker) already hide theirs.
+            no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
             out = subprocess.run([ffmpeg, "-version"], capture_output=True,
-                                 text=True, timeout=10).stdout.splitlines()
+                                 text=True, timeout=10,
+                                 creationflags=no_window).stdout.splitlines()
             if out:
                 self.logView.append(out[0])
         except Exception:
