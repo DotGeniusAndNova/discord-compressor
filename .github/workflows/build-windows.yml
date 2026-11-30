@@ -50,17 +50,27 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path 'dist\Discord Compressor' -DestinationPath discord-compressor-windows-v1.5.2.zip
 
+      - name: Build the installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" windows\installer.iss
+          if (-not (Test-Path 'dist\DiscordCompressorSetup-1.5.2.exe')) { throw "setup exe missing" }
+          Get-Item 'dist\DiscordCompressorSetup-1.5.2.exe' | Select-Object Name, Length
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: discord-compressor-windows
-          path: discord-compressor-windows-v1.5.2.zip
+          path: |
+            discord-compressor-windows-v1.5.2.zip
+            dist/DiscordCompressorSetup-1.5.2.exe
 
       - name: Attach to a Release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          gh release create ${{ github.ref_name }} discord-compressor-windows-v1.5.2.zip --title "Discord Compressor ${{ github.ref_name }} (Windows)" --notes "Windows build: unzip and run Discord Compressor.exe. No Python or ffmpeg install needed. Built from this tag by GitHub Actions."
+          gh release create ${{ github.ref_name }} discord-compressor-windows-v1.5.2.zip dist/DiscordCompressorSetup-1.5.2.exe --title "Discord Compressor ${{ github.ref_name }} (Windows)" --notes "Windows build: run DiscordCompressorSetup-1.5.2.exe to install (Start menu, desktop icon, uninstall in Control Panel), or unzip discord-compressor-windows-v1.5.2.zip and run Discord Compressor.exe portable. No Python or ffmpeg install needed. Built from this tag by GitHub Actions."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -72,6 +82,6 @@ jobs:
         shell: pwsh
         run: |
           $exists = gh release view windows-latest --json tagName 2>$null
-          if ($LASTEXITCODE -eq 0) { gh release upload windows-latest discord-compressor-windows-v1.5.2.zip --clobber } else { gh release create windows-latest discord-compressor-windows-v1.5.2.zip --title "Discord Compressor (Windows, latest)" --notes "Latest Windows build, rebuilt on every push to main. Unzip and run Discord Compressor.exe. No Python or ffmpeg install needed." }
+          if ($LASTEXITCODE -eq 0) { gh release upload windows-latest discord-compressor-windows-v1.5.2.zip dist/DiscordCompressorSetup-1.5.2.exe --clobber } else { gh release create windows-latest discord-compressor-windows-v1.5.2.zip dist/DiscordCompressorSetup-1.5.2.exe --title "Discord Compressor (Windows, latest)" --notes "Latest Windows build, rebuilt on every push to main. Run DiscordCompressorSetup-1.5.2.exe to install, or unzip the zip and run Discord Compressor.exe portable. No Python or ffmpeg install needed." }
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
