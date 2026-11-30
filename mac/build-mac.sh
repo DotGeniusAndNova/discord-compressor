@@ -149,6 +149,18 @@ iconutil -c icns "$ICONSET" -o "$RES/icon.icns"
 rm -rf "$(dirname "$ICONSET")"
 
 # --- 9. install --------------------------------------------------------------
+# CI mode (DISCORD_COMPRESSOR_CI=1, GitHub Actions): skip the install —
+# the workflow zips the .app straight from the project folder. Without
+# this the build would install the app and then delete the staging copy.
+if [ "${DISCORD_COMPRESSOR_CI:-}" = "1" ]; then
+    SIZE="$(du -sh "$APP" | cut -f1)"
+    echo ""
+    echo "done! Discord Compressor $SIZE built at:"
+    echo "    $APP"
+    echo ""
+    echo "CI mode: skipping the install — the workflow zips the .app."
+    exit 0
+fi
 # /Applications if we can write there, otherwise ~/Applications.
 if [ -w /Applications ]; then
     DEST=/Applications

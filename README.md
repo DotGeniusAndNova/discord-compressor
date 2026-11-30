@@ -1,3 +1,7 @@
+> ## ⚠️ VIBE-CODED — USE AT YOUR OWN RISK ⚠️
+>
+> This whole app was vibe-coded with an AI — the author doesn't write code. It works on his machines and it's tested there, but it comes with NO warranty of any kind. It shells out to ffmpeg, writes files into your Downloads folder, and (on Windows) adds a right-click menu entry. Read the code before you run it if that worries you — it's all here.
+
 # discord-compress — v1.5.2
 
 Fit any video or photo under Discord's 20 MB free limit, locally.
