@@ -165,6 +165,7 @@ class CompressWindow(QMainWindow):
         self.isCompressing = False
         self.process = None
         self.updateProcess = None
+        self._closing = False
         self.closeTimer = QTimer(self)
         self.closeTimer.setSingleShot(True)
         self.closeTimer.timeout.connect(self.close)
@@ -601,6 +602,36 @@ class CompressWindow(QMainWindow):
         self.logView.clear()
         self._run_next_job()
 
+    def closeEvent(self, event):
+        # Closing mid-job cancels the compression: kill the whole job
+        # tree (script + its ffmpeg child) so nothing keeps running
+        # in the background holding the output file locked. v1.5.3,
+        # alex 2026-11-29: closing the window used to orphan ffmpeg.
+        self._closing = True
+        self._stop_job_tree()
+        if (self.updateProcess is not None
+                and self.updateProcess.state() != QProcess.ProcessState.NotRunning):
+            self.updateProcess.terminate()
+        event.accept()
+
+    def _stop_job_tree(self):
+        proc = self.process
+        if proc is None or proc.state() == QProcess.ProcessState.NotRunning:
+            return
+        pid = proc.processId()
+        if IS_WINDOWS and pid:
+            # taskkill /T kills the whole tree: the script AND the
+            # ffmpeg it spawned. Killing the script alone would orphan
+            # ffmpeg (its grandchild) — that was the bug.
+            QProcess.execute("taskkill", ["/F", "/T", "/PID", str(pid)])
+        else:
+            # POSIX: SIGTERM reaches the script, whose handler kills
+            # ffmpeg before dying (see _handle_term).
+            proc.terminate()
+        if not proc.waitForFinished(3000):
+            proc.kill()
+            proc.waitForFinished(2000)
+
     def _run_next_job(self):
         if self._job_index >= len(self.jobs):
             self._all_jobs_done()
@@ -653,7 +684,7 @@ class CompressWindow(QMainWindow):
             self.process.start(sys.executable or "python3", [SCRIPT] + args)
 
     def _read_output(self):
-        if self.process is None:
+        if self.process is None or self._closing:
             return
         for stream in (self.process.readAllStandardOutput(),
                        self.process.readAllStandardError()):
@@ -677,6 +708,10 @@ class CompressWindow(QMainWindow):
                 self.logView.append(line)
 
     def _compress_finished(self, exitCode, exitStatus):
+        if self._closing:
+            # Window is going away (cancel path) — do not start the
+            # next job or touch the UI.
+            return
         src, out_path = self.jobs[self._job_index]
         if exitCode == 0 and os.path.isfile(out_path):
             size = os.path.getsize(out_path)

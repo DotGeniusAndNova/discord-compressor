@@ -123,6 +123,7 @@ import json
 import math
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -385,6 +386,41 @@ def abort_checkpoints(duration):
     return [(0.30, 1.10)]
 
 
+# Cancel support (v1.5.3, alex 2026-11-29): closing the GUI mid-job must
+# kill ffmpeg too, or the orphan keeps the output file locked. The GUI
+# asks the script to stop (SIGTERM on POSIX, taskkill /T on Windows);
+# the handler kills the running ffmpeg first, then dies.
+_FFMPEG_PROC = None
+
+
+def _stop_ffmpeg():
+    """Terminate the ffmpeg child if one is running; no-op otherwise."""
+    global _FFMPEG_PROC
+    proc = _FFMPEG_PROC
+    if proc is None or proc.poll() is not None:
+        return
+    try:
+        proc.terminate()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=3)
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=3)
+        except Exception:
+            pass
+
+
+def _handle_term(signum, _frame):
+    _stop_ffmpeg()
+    raise SystemExit(128 + signum)
+
+
 def run_ffmpeg_progress(cmd, dest, duration, target, no_early_abort):
     """Run ffmpeg, watching its -progress file. Prints a machine-readable
     __COMPRESS_PROGRESS__ line (pct, bytes so far, projected bytes) as it
@@ -393,6 +429,7 @@ def run_ffmpeg_progress(cmd, dest, duration, target, no_early_abort):
     abort_checkpoints(). Returns a SimpleNamespace like run() gives,
     plus .aborted and .projected (projected final bytes, or 0)."""
     checkpoints = [] if no_early_abort else abort_checkpoints(duration)
+    global _FFMPEG_PROC
     passed = set()
     last_pct = -1
     projected = 0
@@ -403,6 +440,7 @@ def run_ffmpeg_progress(cmd, dest, duration, target, no_early_abort):
         with open(err_path, "wb") as errf:
             proc = subprocess.Popen(full_cmd, stdout=subprocess.DEVNULL,
                                     stderr=errf)
+            _FFMPEG_PROC = proc
             while proc.poll() is None:
                 time.sleep(0.25)
                 try:
@@ -466,6 +504,7 @@ def run_ffmpeg_progress(cmd, dest, duration, target, no_early_abort):
                         return SimpleNamespace(returncode=-1, stderr=err_text,
                                               aborted=True, projected=projected)
             proc.wait()
+            _FFMPEG_PROC = None
         with open(err_path, errors="replace") as f:
             err_text = f.read()
     return SimpleNamespace(returncode=proc.returncode, stderr=err_text,
@@ -900,6 +939,14 @@ def expand_inputs(paths):
 
 
 def main():
+    # Cancel support: SIGTERM/SIGINT (GUI closing mid-job) kills ffmpeg
+    # first — see _handle_term. Harmless where the signal never arrives
+    # (Windows taskkill /F /T kills the whole tree directly).
+    try:
+        signal.signal(signal.SIGTERM, _handle_term)
+        signal.signal(signal.SIGINT, _handle_term)
+    except (ValueError, OSError, AttributeError):
+        pass
     p = argparse.ArgumentParser(
         description="Fit a video or photo under Discord's 20 MB limit, locally.",
         epilog="Example: python3 discord-compress.py clip.mp4 --for discord")
